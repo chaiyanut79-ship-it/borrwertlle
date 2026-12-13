@@ -379,7 +379,7 @@
       submitBtn.textContent = 'กำลังบันทึก...';
 
       try {
-        const response = await fetch(`${SUPABASE_URL}borrow`, {
+        let response = await fetch(`${SUPABASE_URL}borrow`, {
           method: 'POST',
           headers: {
             'apikey': SUPABASE_KEY,
@@ -394,9 +394,42 @@
           }])
         });
 
+        // กรณีตารางใน Supabase ไม่ได้ตั้ง id เป็น Auto-increment (Identity)
         if (!response.ok) {
           const errorText = await response.text();
-          throw new Error(`HTTP Status ${response.status}: ${errorText}`);
+          if (errorText.includes('null value in column "id"')) {
+            const maxRes = await fetch(`${SUPABASE_URL}borrow?select=id&order=id.desc&limit=1`, {
+              headers: {
+                'apikey': SUPABASE_KEY,
+                'Authorization': `Bearer ${SUPABASE_KEY}`
+              }
+            });
+            const maxData = await maxRes.json();
+            const nextId = (maxData.length > 0 ? Number(maxData[0].id) : 0) + 1;
+
+            response = await fetch(`${SUPABASE_URL}borrow`, {
+              method: 'POST',
+              headers: {
+                'apikey': SUPABASE_KEY,
+                'Authorization': `Bearer ${SUPABASE_KEY}`,
+                'Content-Type': 'application/json',
+                'Prefer': 'return=representation'
+              },
+              body: JSON.stringify([{
+                id: nextId,
+                item: itemValue,
+                borrower: borrowerValue,
+                status: 'ยืมอยู่'
+              }])
+            });
+
+            if (!response.ok) {
+              const retryError = await response.text();
+              throw new Error(`HTTP Status ${response.status}: ${retryError}`);
+            }
+          } else {
+            throw new Error(`HTTP Status ${response.status}: ${errorText}`);
+          }
         }
 
         // ล้างค่าในฟอร์มและโหลดข้อมูลใหม่
@@ -468,12 +501,8 @@
     // ป้องกัน XSS เมื่อแสดงข้อความจากฐานข้อมูล
     function escapeHtml(text) {
       if (text === null || text === undefined) return '';
-      return String(text)
-        .replace(/&/g, "&")
-        .replace(/</g, "<")
-        .replace(/>/g, ">")
-        .replace(/"/g, """)
-        .replace(/'/g, "'");
+      const map = { '&': '&', '<': '<', '>': '>', '"': '"', "'": ''' };
+      return String(text).replace(/[&<>"']/g, m => map[m]);
     }
 
     // โหลดข้อมูลทันทีเมื่อเปิดหน้าเว็บ
