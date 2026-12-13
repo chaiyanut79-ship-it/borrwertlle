@@ -56,6 +56,81 @@
       background-color: #1d4ed8;
     }
 
+    button:disabled {
+      background-color: #94a3b8;
+      cursor: not-allowed;
+    }
+
+    /* ฟอร์มเพิ่มรายการยืม */
+    .borrow-form {
+      background-color: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 16px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+    }
+
+    .form-row {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      align-items: flex-start;
+    }
+
+    .form-group {
+      flex: 1;
+      min-width: 220px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .form-group label {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #475569;
+      margin-bottom: 6px;
+    }
+
+    .form-group input {
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .form-group input:focus {
+      border-color: #2563eb;
+    }
+
+    .form-group input.input-error {
+      border-color: #ef4444;
+    }
+
+    .field-error {
+      color: #dc2626;
+      font-size: 0.85rem;
+      margin-top: 4px;
+      min-height: 18px;
+      display: none;
+    }
+
+    .form-actions {
+      display: flex;
+      align-items: flex-end;
+      padding-top: 25px;
+    }
+
+    .btn-submit {
+      background-color: #16a34a;
+      height: 41px;
+    }
+
+    .btn-submit:hover {
+      background-color: #15803d;
+    }
+
     /* แผงแสดง Error */
     .error-panel {
       display: none;
@@ -154,9 +229,30 @@
       <button onclick="fetchBorrowData()">รีเฟรชข้อมูล</button>
     </div>
 
+    <!-- ฟอร์มบันทึกการยืมอุปกรณ์ -->
+    <form id="borrowForm" class="borrow-form" novalidate>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="itemInput">ของที่ยืม (อุปกรณ์)</label>
+          <input type="text" id="itemInput" placeholder="เช่น ลูกฟุตบอล, ไม้แบดมินตัน">
+          <span id="itemError" class="field-error">กรุณากรอกชื่ออุปกรณ์ที่ต้องการยืม</span>
+        </div>
+
+        <div class="form-group">
+          <label for="borrowerInput">ชื่อผู้ยืม</label>
+          <input type="text" id="borrowerInput" placeholder="เช่น สมชาย ใจดี">
+          <span id="borrowerError" class="field-error">กรุณากรอกชื่อผู้ยืม</span>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" id="submitBtn" class="btn-submit">บันทึกการยืม</button>
+        </div>
+      </div>
+    </form>
+
     <!-- แผงแสดง Error -->
     <div id="errorPanel" class="error-panel">
-      <h3>เกิดข้อผิดพลาดในการดึงข้อมูล</h3>
+      <h3>เกิดข้อผิดพลาดในการเชื่อมต่อ</h3>
       <p id="errorMessage"></p>
       <pre id="errorDetails"></pre>
     </div>
@@ -191,6 +287,13 @@
     const errorMessage = document.getElementById('errorMessage');
     const errorDetails = document.getElementById('errorDetails');
 
+    const borrowForm = document.getElementById('borrowForm');
+    const itemInput = document.getElementById('itemInput');
+    const borrowerInput = document.getElementById('borrowerInput');
+    const itemError = document.getElementById('itemError');
+    const borrowerError = document.getElementById('borrowerError');
+    const submitBtn = document.getElementById('submitBtn');
+
     function showError(message, details = '') {
       errorMessage.textContent = message;
       if (details) {
@@ -219,6 +322,97 @@
         minute: '2-digit'
       });
     }
+
+    // ตรวจสอบความถูกต้องของฟอร์ม
+    function validateForm() {
+      let isValid = true;
+
+      if (itemInput.value.trim() === '') {
+        itemInput.classList.add('input-error');
+        itemError.style.display = 'block';
+        isValid = false;
+      } else {
+        itemInput.classList.remove('input-error');
+        itemError.style.display = 'none';
+      }
+
+      if (borrowerInput.value.trim() === '') {
+        borrowerInput.classList.add('input-error');
+        borrowerError.style.display = 'block';
+        isValid = false;
+      } else {
+        borrowerInput.classList.remove('input-error');
+        borrowerError.style.display = 'none';
+      }
+
+      return isValid;
+    }
+
+    // ซ่อนข้อความเตือนทันทีเมื่อเริ่มพิมพ์แก้ไข
+    itemInput.addEventListener('input', () => {
+      if (itemInput.value.trim() !== '') {
+        itemInput.classList.remove('input-error');
+        itemError.style.display = 'none';
+      }
+    });
+
+    borrowerInput.addEventListener('input', () => {
+      if (borrowerInput.value.trim() !== '') {
+        borrowerInput.classList.remove('input-error');
+        borrowerError.style.display = 'none';
+      }
+    });
+
+    // จัดการเมื่อกดปุ่มบันทึกฟอร์ม
+    borrowForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideError();
+
+      if (!validateForm()) {
+        return;
+      }
+
+      const itemValue = itemInput.value.trim();
+      const borrowerValue = borrowerInput.value.trim();
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'กำลังบันทึก...';
+
+      try {
+        const response = await fetch(`${SUPABASE_URL}borrow`, {
+          method: 'POST',
+          headers: {
+            'apikey': SUPABASE_KEY,
+            'Authorization': `Bearer ${SUPABASE_KEY}`,
+            'Content-Type': 'application/json',
+            'Prefer': 'return=minimal'
+          },
+          body: JSON.stringify({
+            item: itemValue,
+            borrower: borrowerValue,
+            status: 'ยืมอยู่'
+          })
+        });
+
+        if (!response.ok) {
+          const errorText = await response.text();
+          throw new Error(`HTTP Status ${response.status}: ${errorText}`);
+        }
+
+        // ล้างค่าในฟอร์มและโหลดข้อมูลใหม่
+        borrowForm.reset();
+        await fetchBorrowData();
+
+      } catch (err) {
+        showError(
+          'ไม่สามารถบันทึกข้อมูลลง Supabase ได้ กรุณาตรวจสอบสิทธิ์ RLS (Insert Policy) หรือการเชื่อมต่อ',
+          err.message
+        );
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'บันทึกการยืม';
+      }
+    });
 
     async function fetchBorrowData() {
       hideError();
@@ -275,11 +469,11 @@
     function escapeHtml(text) {
       if (text === null || text === undefined) return '';
       return String(text)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#039;");
+        .replace(/&/g, "&")
+        .replace(/</g, "<")
+        .replace(/>/g, ">")
+        .replace(/"/g, """)
+        .replace(/'/g, "'");
     }
 
     // โหลดข้อมูลทันทีเมื่อเปิดหน้าเว็บ
@@ -288,3 +482,6 @@
 
 </body>
 </html>
+
+
+
