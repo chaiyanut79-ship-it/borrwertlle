@@ -385,13 +385,13 @@
             'apikey': SUPABASE_KEY,
             'Authorization': `Bearer ${SUPABASE_KEY}`,
             'Content-Type': 'application/json',
-            'Prefer': 'return=minimal'
+            'Prefer': 'return=representation'
           },
-          body: JSON.stringify({
+          body: JSON.stringify([{
             item: itemValue,
             borrower: borrowerValue,
             status: 'ยืมอยู่'
-          })
+          }])
         });
 
         if (!response.ok) {
@@ -482,6 +482,3 @@
 
 </body>
 </html>
-
-
-
